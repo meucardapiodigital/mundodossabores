@@ -310,7 +310,7 @@ function desenhaCard() {
   const grpTxt = (gs, K, tit, bt) => { const its = (gs || []).flatMap(([g, l]) => (l || []).map(x => ({ g, x }))).filter(({ g, x }) => ok(x[0]) || ok(g)); if (!its.length && q) return "";
     return `<div class="grp"><h3>${tit}<small>${its.length} item(ns)</small></h3><div class="gsum">${its.map(({ x }) => `<span>${esc(x[0])} · ${R(x[1])}${x[2] && x[2].length ? " · " + esc(x[2].join(", ")) : ""}</span>`).join("") || "Nenhum item."}</div><div class="gir"><div class="nm"><small>Grupos: ${esc((gs || []).map(g => g[0]).join(" · ") || "—")}</small></div><div class="gbt"><button class="gx" id="${bt}">✏️ Editar ${tit.toLowerCase().replace(/^\W+/, "")}</button></div></div></div>`; };
   h += grpTxt(M.bebidas, "Bebidas", "🥤 Bebidas", "gcBeb2") + grpTxt(M.sobremesas, "Sobremesas", "🍮 Sobremesas", "gcSob2");
-  if (!q && (M.pratos || []).some(p => p.s === "dia")) h += `<div class="grp"><h3>🍚 Acompanhamentos e extras</h3><div class="gsum">${(M.acomp || []).map(a => `<span><b>${esc(a.nome)}</b>: ${esc(a.itens)}${a.fds ? " (só fim de semana)" : ""}</span>`).join("")}<span>Opcionais: ${esc((M.opcionais || []).join(", ") || "—")}</span><span>Porções: ${esc((M.porcoes || []).map(x => x[0]).join(", ") || "—")} · ${esc((M.valoresPorcao || []).map(R).join(" / "))}</span></div><div class="gir"><div class="nm"><small>Opção 1/2 dos pratos do dia, opcionais grátis e porções extras.</small></div><div class="gbt"><button class="gx" id="gcExt2">✏️ Editar</button></div></div></div>`;
+  if (!q && (M.pratos || []).some(p => p.s === "dia" || +p.opc > 0)) h += `<div class="grp"><h3>🍚 Acompanhamentos e extras</h3><div class="gsum">${(M.acomp || []).map(a => `<span><b>${esc(a.nome)}</b>: ${esc(a.itens)}${a.fds ? " (só fim de semana)" : ""}</span>`).join("")}<span>Opcionais: ${esc((M.opcionais || []).join(", ") || "—")}</span><span>Porções: ${esc((M.porcoes || []).map(x => x[0]).join(", ") || "—")} · ${esc((M.valoresPorcao || []).map(R).join(" / "))}</span></div><div class="gir"><div class="nm"><small>Opção 1/2 dos pratos do dia, opcionais grátis e porções extras.</small></div><div class="gbt"><button class="gx" id="gcExt2">✏️ Editar</button></div></div></div>`;
   $("#gcLista").innerHTML = h || `<div class="vazio">Nada encontrado.</div>`;
 }
 $("#gcBusca").oninput = desenhaCard;
@@ -362,7 +362,7 @@ function desenhaFP() {
     <label for="gpA">${dia ? "Vem junto no prato <em style='font-weight:600'>(opcional · ex.: Limão, Farofa)</em>" : "Acompanha <em style='font-weight:600'>(separe por vírgula · ex.: Arroz, Feijão, Farofa)</em>"}</label><input id="gpA" value="${esc(dia ? (p.extra || "") : (p.fixo || ""))}">
     ${dia ? "" : `<label for="gpSb">Sabores para o cliente escolher <em style="font-weight:600">(opcional · separe por vírgula · ex.: Mussarela, Calabresa)</em></label><input id="gpSb" value="${esc((p.sab || []).join(", "))}">`}
     ${dia ? `<div class="gdica">Os pratos do dia já vêm com a escolha de <b>Opção 1 ou 2</b> e até <b>2 opcionais</b> (edite em 🍚 Acompanhamentos e extras).</div>`
-      : `<label for="gpO">Opcionais que o cliente escolhe</label><select id="gpO">${[[0, "Nenhum"], [1, "Até 1 opcional"], [2, "Até 2 opcionais"]].map(([v, t]) => `<option value="${v}"${(+p.opc || 0) === v ? " selected" : ""}>${t}</option>`).join("")}</select>`}
+      : `<label for="gpO">Opcionais que o cliente escolhe</label><select id="gpO">${[[0, "Nenhum"], [1, "Até 1 opcional"], [2, "Até 2 opcionais"], [99, "Quantos quiser (monte o seu prato)"]].map(([v, t]) => `<option value="${v}"${(+p.opc > 2 ? 99 : (+p.opc || 0)) === v ? " selected" : ""}>${t}</option>`).join("")}</select>`}
     <div class="gerr" id="gfErr"></div>
     <div class="gfb"><button class="big" id="gpSalva">💾 Salvar no cardápio</button>${FP.i >= 0 ? `<button class="tb" id="gpDel" style="color:#ef4444">🗑️ Excluir prato</button>` : ""}</div>`);
 }
@@ -383,6 +383,7 @@ async function salvaPrato() {
   }
   const a = p.s === "dia" ? String(p.extra || "").trim() : String(p.fixo || "").trim();
   if (p.s === "dia") { if (a) novo.extra = a; } else { novo.fixo = a; if (+p.opc) novo.opc = +p.opc; if (Array.isArray(p.sab) && p.sab.length) { novo.sab = p.sab; novo.sabT = (f.i >= 0 && M.pratos[f.i].sabT) || "Sabor"; } }
+  if (+novo.opc > 2) { const v = f.i >= 0 ? M.pratos[f.i] : {}; novo.opcT = v.opcT || "Guarnições inclusas (monte o seu prato)"; novo.opcN = v.opcN || "Guarnições"; }
   if (f.i >= 0) { const v = M.pratos[f.i]; if (v.esc12 && novo.tam) novo.esc12 = v.esc12; if (v.fixoSo !== undefined && novo.tam) novo.fixoSo = v.fixoSo; if (v.oculto) novo.oculto = true; }
   const b = $("#gpSalva"); b.disabled = true; b.textContent = "Salvando…";
   try {
